@@ -46,7 +46,8 @@
       "address_book": { "name": "Address book" }
     },
     "todo": {
-      "allowed_list": { "name": "Allowed list" }
+      "allowed_list": { "name": "Allowed list" },
+      "address_book": { "name": "Address book" }
     },
     "switch": {
       "hide_caller_id": { "name": "Hide caller ID" },

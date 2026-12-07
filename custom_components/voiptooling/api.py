@@ -45,6 +45,16 @@ class VoiptoolingClient:
         """POST /api/ha/phonebook. With allowed=True the OBi DigitMap is updated, which reboots it."""
         body = {"name": name, "number": number, "note": note, "allowed": allowed}
         return await self._request("POST", "/api/ha/phonebook", json=body, timeout=SETTING_TIMEOUT)
+
+    async def update_contact(self, contact_id: str, name: str, number: str, note: str) -> dict[str, Any]:
+        """PUT /api/ha/phonebook/<id>. Caller ID override, speed dial and group are kept."""
+        body = {"name": name, "number": number, "note": note}
+        return await self._request("PUT", f"/api/ha/phonebook/{contact_id}", json=body, timeout=SETTING_TIMEOUT)
+
+    async def delete_contact(self, contact_id: str) -> dict[str, Any]:
+        """DELETE /api/ha/phonebook/<id>. Permanent."""
+        return await self._request("DELETE", f"/api/ha/phonebook/{contact_id}", timeout=SETTING_TIMEOUT)
+
     async def allow(self, number: str, name: str | None = None) -> dict[str, Any]:
         """POST /api/ha/allowed/add. Adds to the voip.ms Allowed group, then the OBi DigitMap."""
         body: dict[str, Any] = {"number": number}

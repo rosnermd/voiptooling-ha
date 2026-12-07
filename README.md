@@ -23,6 +23,7 @@ Anyone holding the token can read your balance, calls and contacts, add contacts
 | | Recent calls | Count of calls in the last 7 days (up to 25). The `calls` attribute lists them |
 | | Allowed contacts | Count of the Allowed group. The `contacts` attribute lists name and number |
 | | Address book | Count of all phonebook contacts. The `contacts` attribute lists each one, sorted by name: `id`, `name`, `number`, `group`, `note`, `speed_dial`, `allowed`, `blocked` (empty fields are left out). Not stored in history |
+| | Address book (to-do list) | Every contact as an editable list: add, rename or delete items to change the address book (see below) |
 | | Allowed list | To-do list of the Allowed group, one item per contact. Add an item to allow a number, delete one to disallow it |
 | | Low balance | On when the balance is under the server's `LOW_BALANCE_THRESHOLD` |
 | OBi110 | Registered | The OBi's sub-account is registered with voip.ms |
@@ -37,6 +38,17 @@ The integration polls once a minute. voip.ms adds a call to its history only aft
 ## Allowed list
 
 Add the Allowed list to a dashboard with the stock To-do list card. To allow a number, add an item with the number and an optional name, such as `Dad 212-555-0163`. To disallow one, delete its item. The voip.ms Allowed group changes first, then the OBi's DigitMap. If voip.ms changes but the OBi can't be updated, Home Assistant shows an error and the server's Device page can sync it later. Items can't be renamed or checked off. Anyone who can edit this list can change who the OBi may call, so limit dashboard access accordingly.
+
+## Editing the address book
+
+Add the **Address book** to-do list (`todo.voip_ms_account_address_book`) to a dashboard with the stock To-do list card. Each contact is an item such as `Plumber (2125550100)`; its note is the item's description.
+
+- **Add:** type a name and number, such as `Plumber 212-555-0100`. A number that is already in the address book is not added twice; you get a message naming the existing contact.
+- **Edit:** open an item and change its text or description. The name and number come from the text, so keep the number in it. Caller ID override, speed dial and group are kept; change those in the voiptooling web UI.
+- **Delete:** deleting an item **deletes the contact from voip.ms, with no undo**. Anyone who can edit this list can do that, so limit who can see the dashboard.
+- Items can't be checked off.
+
+Changing the number of an Allowed contact, or deleting one, also updates the OBi, which reboots it. Needs a server with `PUT` / `DELETE /api/ha/phonebook/<id>`; on an older server the list is unavailable or edits fail.
 
 ## Adding contacts
 
@@ -93,6 +105,7 @@ The integration uses these endpoints on the voiptooling server. Every request ne
 
 - `GET /api/ha/summary`: balance, OBi registration, recent calls, Allowed contacts, the address book and the three toggles.
 - `POST /api/ha/phonebook` with `{"name": "...", "number": "...", "note": "...", "allowed": false}`: adds a contact.
+- `PUT /api/ha/phonebook/<id>` with `{"name": "...", "number": "...", "note": "..."}`: edits a contact. `DELETE /api/ha/phonebook/<id>`: deletes it.
 - `POST /api/ha/allowed/add` with `{"number": "...", "name": "..."}` and `POST /api/ha/allowed/remove` with `{"number": "..."}`: change the Allowed group, then the OBi.
 - `GET` / `POST /api/ha/obi/settings/<name>` with `{"value": true}`: read or change a toggle.
 

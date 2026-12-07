@@ -233,3 +233,103 @@ def test_parse_item() -> None:
     assert parse_item("Dad 212-555-0163") == ("212-555-0163", "Dad")
     assert parse_item("+1 (212) 555-0163 - Dad's cell") == ("+1 (212) 555-0163", "Dad's cell")
     assert parse_item("2125550163") == ("2125550163", None)
+    assert parse_item("Pizza Place (212) 555-0001") == ("(212) 555-0001", "Pizza Place")
+    assert parse_item("Pizza (2125550000)") == ("2125550000", "Pizza")
+
+
+BOOK = "todo.voip_ms_account_address_book"
+
+
+def _calls(aioclient_mock: AiohttpClientMocker, method: str) -> list:
+    return [c for c in aioclient_mock.mock_calls if c[0] == method]
+
+
+async def _items(hass: HomeAssistant) -> list[dict]:
+    result = await hass.services.async_call("todo", "get_items", {"entity_id": BOOK}, blocking=True, return_response=True)
+    return result[BOOK]["items"]
+
+
+async def test_address_book_list(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary) -> None:
+    aioclient_mock.get(f"{URL}/api/ha/summary", json=summary)
+    await _setup(hass, config_entry)
+    assert hass.states.get(BOOK).state == "3"
+    items = await _items(hass)
+    assert [(i["uid"], i["summary"]) for i in items] == [
+        ("12", "Dad (2125550187)"),
+        ("11", "Grandma (2125550142)"),
+        ("13", "Pizza (2125550000)"),
+    ]
+    assert items[2]["description"] == "Fridays"
+
+
+async def test_address_book_add(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary) -> None:
+    aioclient_mock.get(f"{URL}/api/ha/summary", json=summary)
+    aioclient_mock.post(f"{URL}/api/ha/phonebook", json={"contact": {"id": "20"}, "created": True})
+    await _setup(hass, config_entry)
+    await hass.services.async_call(
+        "todo", "add_item", {"entity_id": BOOK, "item": "Plumber 212-555-0100", "description": "Sinks"}, blocking=True
+    )
+    assert _calls(aioclient_mock, "POST")[-1][2] == {"name": "Plumber", "number": "212-555-0100", "note": "Sinks", "allowed": False}
+
+
+async def test_address_book_add_existing(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary) -> None:
+    aioclient_mock.get(f"{URL}/api/ha/summary", json=summary)
+    aioclient_mock.post(f"{URL}/api/ha/phonebook", json={"contact": summary["contacts"][0], "created": False})
+    await _setup(hass, config_entry)
+    with pytest.raises(ServiceValidationError, match="already in the address book as Dad"):
+        await hass.services.async_call("todo", "add_item", {"entity_id": BOOK, "item": "Father 2125550187"}, blocking=True)
+
+
+async def test_address_book_rename(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary) -> None:
+    aioclient_mock.get(f"{URL}/api/ha/summary", json=summary)
+    aioclient_mock.put(f"{URL}/api/ha/phonebook/13", json={"contact": summary["contacts"][2]})
+    await _setup(hass, config_entry)
+    await hass.services.async_call(
+        "todo",
+        "update_item",
+        {"entity_id": BOOK, "item": "13", "rename": "Pizza Place (212) 555-0001", "description": "Fridays"},
+        blocking=True,
+    )
+    assert _calls(aioclient_mock, "PUT")[-1][2] == {"name": "Pizza Place", "number": "(212) 555-0001", "note": "Fridays"}
+
+
+async def test_address_book_unchanged_update_is_skipped(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary
+) -> None:
+    aioclient_mock.get(f"{URL}/api/ha/summary", json=summary)
+    await _setup(hass, config_entry)
+    await hass.services.async_call("todo", "update_item", {"entity_id": BOOK, "item": "13", "description": "Fridays"}, blocking=True)
+    assert not _calls(aioclient_mock, "PUT")
+
+
+async def test_address_book_cannot_check_off(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary) -> None:
+    aioclient_mock.get(f"{URL}/api/ha/summary", json=summary)
+    await _setup(hass, config_entry)
+    with pytest.raises(ServiceValidationError, match="checked off"):
+        await hass.services.async_call("todo", "update_item", {"entity_id": BOOK, "item": "13", "status": "completed"}, blocking=True)
+    assert not _calls(aioclient_mock, "PUT")
+
+
+async def test_address_book_delete(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary) -> None:
+    aioclient_mock.get(f"{URL}/api/ha/summary", json=summary)
+    aioclient_mock.delete(f"{URL}/api/ha/phonebook/12", json={"ok": True, "deviceSync": {"state": "synced"}})
+    await _setup(hass, config_entry)
+    await hass.services.async_call("todo", "remove_item", {"entity_id": BOOK, "item": "Dad (2125550187)"}, blocking=True)
+    assert len(_calls(aioclient_mock, "DELETE")) == 1
+
+
+async def test_address_book_device_failure(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary) -> None:
+    aioclient_mock.get(f"{URL}/api/ha/summary", json=summary)
+    aioclient_mock.delete(f"{URL}/api/ha/phonebook/11", json={"ok": True, "deviceSync": {"state": "failed", "message": "OBi timeout"}})
+    await _setup(hass, config_entry)
+    with pytest.raises(HomeAssistantError, match="OBi timeout"):
+        await hass.services.async_call("todo", "remove_item", {"entity_id": BOOK, "item": "11"}, blocking=True)
+
+
+async def test_address_book_needs_newer_server(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary
+) -> None:
+    del summary["contacts"]
+    aioclient_mock.get(f"{URL}/api/ha/summary", json=summary)
+    await _setup(hass, config_entry)
+    assert hass.states.get(BOOK).state == STATE_UNAVAILABLE
