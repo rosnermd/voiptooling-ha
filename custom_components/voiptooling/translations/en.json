@@ -1,0 +1,73 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to voiptooling",
+        "description": "The voiptooling server's address and its HA_API_TOKEN.",
+        "data": {
+          "url": "Server URL",
+          "token": "API token"
+        },
+        "data_description": {
+          "url": "For example http://192.168.1.10:8080",
+          "token": "The value of HA_API_TOKEN on the server (without \"Bearer\")"
+        }
+      },
+      "reauth_confirm": {
+        "title": "New voiptooling token",
+        "description": "The server rejected the token. Enter the current HA_API_TOKEN.",
+        "data": {
+          "token": "API token"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the server.",
+      "invalid_auth": "The server rejected the token, or HA_API_TOKEN is not set on it.",
+      "unknown": "Unexpected error. Check the Home Assistant log."
+    },
+    "abort": {
+      "already_configured": "This server is already set up.",
+      "reauth_successful": "The token was updated."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "registered": { "name": "Registered" },
+      "low_balance": { "name": "Low balance" }
+    },
+    "sensor": {
+      "balance": { "name": "Balance" },
+      "spent_today": { "name": "Spent today" },
+      "calls_today": { "name": "Calls today" },
+      "last_call": { "name": "Last call" },
+      "recent_calls": { "name": "Recent calls" },
+      "allowed_contacts": { "name": "Allowed contacts" },
+      "address_book": { "name": "Address book" }
+    },
+    "todo": {
+      "allowed_list": { "name": "Allowed list" }
+    },
+    "switch": {
+      "hide_caller_id": { "name": "Hide caller ID" },
+      "block_anonymous": { "name": "Block anonymous calls" },
+      "do_not_disturb": { "name": "Do not disturb" }
+    }
+  },
+  "services": {
+    "add_contact": {
+      "name": "Add contact",
+      "description": "Add a number to the voip.ms address book. If the number is already there, the existing contact is kept (its name and note are not changed).",
+      "fields": {
+        "name": { "name": "Name", "description": "Contact name." },
+        "number": { "name": "Number", "description": "Phone number in any common format, for example (440) 555-0100." },
+        "note": { "name": "Note", "description": "Optional note." },
+        "allowed": {
+          "name": "Allowed",
+          "description": "Also add the contact to the Allowed group so the OBi phone can dial it. This updates the OBi, which reboots it (about a minute)."
+        },
+        "config_entry_id": { "name": "Server", "description": "Which voiptooling server, if more than one is set up." }
+      }
+    }
+  }
+}

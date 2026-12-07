@@ -1,0 +1,24 @@
+add_contact:
+  fields:
+    name:
+      required: true
+      example: Plumber
+      selector:
+        text:
+    number:
+      required: true
+      example: "4405550100"
+      selector:
+        text:
+          type: tel
+    note:
+      selector:
+        text:
+    allowed:
+      default: false
+      selector:
+        boolean:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: voiptooling
