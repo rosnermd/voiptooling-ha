@@ -3,7 +3,7 @@
 Allowed list: adding an item allows a number; deleting one disallows it.
 Address book: adding, editing and deleting items adds, edits and deletes contacts.
 
-Both go through the server, which changes the voip.ms Allowed group and then the OBi DigitMap,
+Both go through the server, which changes the voip.ms Allowed group and then the phone adapter's dial plan,
 exactly like Allow / Disallow in the web UI.
 """
 
@@ -56,7 +56,7 @@ async def async_setup_entry(
 
 
 class AllowedList(VoiptoolingEntity, TodoListEntity):
-    """Members of the Allowed group, the numbers the OBi may dial."""
+    """Members of the Allowed group, the numbers the phone may dial."""
 
     _attr_translation_key = "allowed_list"
     _attr_icon = "mdi:account-check"
@@ -99,11 +99,11 @@ class AllowedList(VoiptoolingEntity, TodoListEntity):
         device = result.get("device") or {}
         if device.get("state") == "failed":
             raise HomeAssistantError(
-                f"voip.ms was updated, but the OBi allowlist was not ({device.get('message')}). "
+                f"voip.ms was updated, but the phone adapter's allowlist was not ({device.get('message')}). "
                 "Open the Device page in voiptooling to sync it."
             )
         if device.get("state") == "skipped":
-            _LOGGER.debug("OBi allowlist not synced after %s %s: %s", verb, number, device.get("reason"))
+            _LOGGER.debug("Phone adapter allowlist not synced after %s %s: %s", verb, number, device.get("reason"))
 
 
 
@@ -116,7 +116,7 @@ def _sync_error(result: dict[str, Any]) -> str | None:
     sync = result.get("deviceSync") or {}
     if sync.get("state") == "failed":
         return (
-            f"voip.ms was updated, but the OBi allowlist was not ({sync.get('message')}). "
+            f"voip.ms was updated, but the phone adapter's allowlist was not ({sync.get('message')}). "
             "Open the Device page in voiptooling to sync it."
         )
     return None

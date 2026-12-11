@@ -1,4 +1,4 @@
-"""The voiptooling integration: voip.ms account data and OBi110 settings from a voiptooling server."""
+"""The voiptooling integration: voip.ms account data and phone adapter settings from a voiptooling server."""
 
 from __future__ import annotations
 

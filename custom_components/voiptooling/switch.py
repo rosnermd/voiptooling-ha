@@ -1,4 +1,4 @@
-"""Switches: the OBi110 calling-feature toggles. Changing one reboots the OBi."""
+"""Switches: the phone adapter's calling-feature toggles. Changing one reboots the adapter."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .api import VoiptoolingError
 from .const import SETTING_ANONYMOUS_CALL, SETTING_ANONYMOUS_CALL_BLOCK, SETTING_DO_NOT_DISTURB
 from .coordinator import VoiptoolingConfigEntry, VoiptoolingCoordinator
-from .entity import VoiptoolingObiEntity
+from .entity import VoiptoolingDeviceEntity
 
 SWITCHES: dict[str, tuple[str, str]] = {
     # server setting name: (translation key, icon)
@@ -25,16 +25,17 @@ SWITCHES: dict[str, tuple[str, str]] = {
 async def async_setup_entry(
     hass: HomeAssistant, entry: VoiptoolingConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    """One switch per OBi setting the server reports."""
+    """One switch per device setting the server reports."""
     coordinator = entry.runtime_data
     names = [s["name"] for s in coordinator.data.get("settings") or [] if s["name"] in SWITCHES]
-    async_add_entities(ObiSettingSwitch(coordinator, name) for name in names)
+    async_add_entities(DeviceSettingSwitch(coordinator, name) for name in names)
 
 
-class ObiSettingSwitch(VoiptoolingObiEntity, SwitchEntity):
-    """An OBi calling-feature toggle."""
+class DeviceSettingSwitch(VoiptoolingDeviceEntity, SwitchEntity):
+    """A phone adapter calling-feature toggle."""
 
     def __init__(self, coordinator: VoiptoolingCoordinator, setting: str) -> None:
+        # The "obi_" prefix is from earlier versions; kept so existing installs keep the entity.
         super().__init__(coordinator, f"obi_{setting}")
         self._setting = setting
         self._attr_translation_key, self._attr_icon = SWITCHES[setting]

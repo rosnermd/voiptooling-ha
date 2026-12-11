@@ -42,7 +42,7 @@ class VoiptoolingCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except VoiptoolingError as err:
             raise UpdateFailed(str(err)) from err
 
-        # A voip.ms failure (e.g. ip_not_enabled) still returns the OBi settings, so it is logged, not raised.
+        # A voip.ms failure (e.g. ip_not_enabled) still returns the device settings, so it is logged, not raised.
         error = (data.get("voipms") or {}).get("error")
         message = f"{error.get('code')}: {error.get('message')}" if error else None
         if message and message != self._last_voipms_error:

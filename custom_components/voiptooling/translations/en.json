@@ -65,7 +65,7 @@
         "note": { "name": "Note", "description": "Optional note." },
         "allowed": {
           "name": "Allowed",
-          "description": "Also add the contact to the Allowed group so the OBi phone can dial it. This updates the OBi, which reboots it (about a minute)."
+          "description": "Also add the contact to the Allowed group so the phone can dial it. This updates the phone adapter, which reboots it (about a minute)."
         },
         "config_entry_id": { "name": "Server", "description": "Which voiptooling server, if more than one is set up." }
       }
