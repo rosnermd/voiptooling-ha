@@ -6,7 +6,7 @@ from typing import Any
 
 import aiohttp
 
-# Changing an OBi setting reboots the device, which takes about a minute.
+# Changing a device setting reboots the phone adapter, which takes about a minute.
 SUMMARY_TIMEOUT = aiohttp.ClientTimeout(total=45)
 SETTING_TIMEOUT = aiohttp.ClientTimeout(total=120)
 
@@ -36,13 +36,13 @@ class VoiptoolingClient:
         return await self._request("GET", "/api/ha/summary", timeout=SUMMARY_TIMEOUT)
 
     async def set_setting(self, name: str, value: bool) -> dict[str, Any]:
-        """POST /api/ha/obi/settings/<name>. Reboots the OBi when the value changes."""
+        """POST /api/ha/obi/settings/<name>. Reboots the phone adapter when the value changes."""
         return await self._request(
             "POST", f"/api/ha/obi/settings/{name}", json={"value": value}, timeout=SETTING_TIMEOUT
         )
 
     async def add_contact(self, name: str, number: str, note: str = "", allowed: bool = False) -> dict[str, Any]:
-        """POST /api/ha/phonebook. With allowed=True the OBi DigitMap is updated, which reboots it."""
+        """POST /api/ha/phonebook. With allowed=True the phone adapter's dial plan is updated, which reboots it."""
         body = {"name": name, "number": number, "note": note, "allowed": allowed}
         return await self._request("POST", "/api/ha/phonebook", json=body, timeout=SETTING_TIMEOUT)
 
@@ -56,14 +56,14 @@ class VoiptoolingClient:
         return await self._request("DELETE", f"/api/ha/phonebook/{contact_id}", timeout=SETTING_TIMEOUT)
 
     async def allow(self, number: str, name: str | None = None) -> dict[str, Any]:
-        """POST /api/ha/allowed/add. Adds to the voip.ms Allowed group, then the OBi DigitMap."""
+        """POST /api/ha/allowed/add. Adds to the voip.ms Allowed group, then the phone adapter's dial plan."""
         body: dict[str, Any] = {"number": number}
         if name:
             body["name"] = name
         return await self._request("POST", "/api/ha/allowed/add", json=body, timeout=SETTING_TIMEOUT)
 
     async def disallow(self, number: str) -> dict[str, Any]:
-        """POST /api/ha/allowed/remove. Removes from the voip.ms Allowed group, then the OBi DigitMap."""
+        """POST /api/ha/allowed/remove. Removes from the voip.ms Allowed group, then the phone adapter's dial plan."""
         return await self._request("POST", "/api/ha/allowed/remove", json={"number": number}, timeout=SETTING_TIMEOUT)
 
     async def _request(self, method: str, path: str, *, timeout: aiohttp.ClientTimeout, json: Any = None) -> dict[str, Any]:

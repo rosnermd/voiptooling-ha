@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_capture_events, async_fire_time_changed
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
@@ -50,22 +51,22 @@ async def test_entities(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
     }
     assert book.attributes["contacts"][2]["note"] == "Fridays"
     assert hass.states.get("binary_sensor.voip_ms_account_low_balance").state == STATE_OFF
-    assert hass.states.get("binary_sensor.obi110_registered").state == STATE_ON
-    assert hass.states.get("switch.obi110_hide_caller_id").state == STATE_OFF
-    assert hass.states.get("switch.obi110_block_anonymous_calls").state == STATE_ON
-    assert hass.states.get("switch.obi110_do_not_disturb").state == STATE_OFF
+    assert hass.states.get("binary_sensor.phone_adapter_registered").state == STATE_ON
+    assert hass.states.get("switch.phone_adapter_hide_caller_id").state == STATE_OFF
+    assert hass.states.get("switch.phone_adapter_block_anonymous_calls").state == STATE_ON
+    assert hass.states.get("switch.phone_adapter_do_not_disturb").state == STATE_OFF
 
     assert await hass.config_entries.async_unload(config_entry.entry_id)
     assert config_entry.state is ConfigEntryState.NOT_LOADED
 
 
-async def test_obi_only_server(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary) -> None:
+async def test_device_only_server(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary) -> None:
     """Without voip.ms credentials on the server, only the switches are created."""
     aioclient_mock.get(f"{URL}/api/ha/summary", json={"voipms": {"configured": False}, "settings": summary["settings"]})
     await _setup(hass, config_entry)
     assert hass.states.get("sensor.voip_ms_account_balance") is None
-    assert hass.states.get("binary_sensor.obi110_registered") is None
-    assert hass.states.get("switch.obi110_do_not_disturb").state == STATE_OFF
+    assert hass.states.get("binary_sensor.phone_adapter_registered") is None
+    assert hass.states.get("switch.phone_adapter_do_not_disturb").state == STATE_OFF
 
 
 async def test_voipms_error_marks_sensors_unavailable(
@@ -80,14 +81,14 @@ async def test_voipms_error_marks_sensors_unavailable(
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
     assert hass.states.get("sensor.voip_ms_account_balance").state == STATE_UNAVAILABLE
-    assert hass.states.get("switch.obi110_do_not_disturb").state == STATE_OFF
+    assert hass.states.get("switch.phone_adapter_do_not_disturb").state == STATE_OFF
 
 
-async def test_unreachable_obi_setting(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary) -> None:
+async def test_unreachable_device_setting(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary) -> None:
     summary["settings"][2] = {"name": "DoNotDisturbEnable", "reachable": False, "error": "timeout"}
     aioclient_mock.get(f"{URL}/api/ha/summary", json=summary)
     await _setup(hass, config_entry)
-    assert hass.states.get("switch.obi110_do_not_disturb").state == STATE_UNAVAILABLE
+    assert hass.states.get("switch.phone_adapter_do_not_disturb").state == STATE_UNAVAILABLE
 
 
 async def test_switch_turn_on(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary) -> None:
@@ -97,10 +98,30 @@ async def test_switch_turn_on(hass: HomeAssistant, aioclient_mock: AiohttpClient
         json={"name": "DoNotDisturbEnable", "value": True, "service": "SP1", "reachable": True},
     )
     await _setup(hass, config_entry)
-    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.obi110_do_not_disturb"}, blocking=True)
+    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.phone_adapter_do_not_disturb"}, blocking=True)
     post = [c for c in aioclient_mock.mock_calls if c[0] == "POST"]
     assert post[0][2] == {"value": True}
-    assert hass.states.get("switch.obi110_do_not_disturb").state == STATE_ON
+    assert hass.states.get("switch.phone_adapter_do_not_disturb").state == STATE_ON
+
+
+@pytest.mark.parametrize(
+    ("device_model", "manufacturer", "model"),
+    [("grandstream", "Grandstream", "HT802 V2"), (None, None, None)],
+)
+async def test_phone_adapter_device(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary, device_model, manufacturer, model
+) -> None:
+    """The device is called Phone adapter; its maker and model follow the server's DEVICE_MODEL."""
+    if device_model:
+        summary["deviceModel"] = device_model
+    aioclient_mock.get(f"{URL}/api/ha/summary", json=summary)
+    await _setup(hass, config_entry)
+    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, f"{config_entry.entry_id}_obi")})
+    assert device.name == "Phone adapter"
+    assert (device.manufacturer, device.model) == (manufacturer, model)
+    # Unique ids are unchanged from earlier versions, so existing installs keep their entities.
+    ent = er.async_get(hass).async_get("switch.phone_adapter_do_not_disturb")
+    assert ent.unique_id == f"{config_entry.entry_id}_obi_DoNotDisturbEnable"
 
 
 async def test_bad_token_starts_reauth(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry) -> None:
@@ -208,10 +229,10 @@ async def test_allowed_list_device_failure_is_reported(
     aioclient_mock.get(f"{URL}/api/ha/summary", json=summary)
     aioclient_mock.post(
         f"{URL}/api/ha/allowed/add",
-        json={"allowed": summary["allowed"], "device": {"state": "failed", "message": "OBi timeout"}},
+        json={"allowed": summary["allowed"], "device": {"state": "failed", "message": "device timeout"}},
     )
     await _setup(hass, config_entry)
-    with pytest.raises(HomeAssistantError, match="OBi timeout"):
+    with pytest.raises(HomeAssistantError, match="device timeout"):
         await hass.services.async_call(
             "todo", "add_item", {"entity_id": "todo.voip_ms_account_allowed_list", "item": "2125550163"}, blocking=True
         )
@@ -320,9 +341,9 @@ async def test_address_book_delete(hass: HomeAssistant, aioclient_mock: AiohttpC
 
 async def test_address_book_device_failure(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry, summary) -> None:
     aioclient_mock.get(f"{URL}/api/ha/summary", json=summary)
-    aioclient_mock.delete(f"{URL}/api/ha/phonebook/11", json={"ok": True, "deviceSync": {"state": "failed", "message": "OBi timeout"}})
+    aioclient_mock.delete(f"{URL}/api/ha/phonebook/11", json={"ok": True, "deviceSync": {"state": "failed", "message": "device timeout"}})
     await _setup(hass, config_entry)
-    with pytest.raises(HomeAssistantError, match="OBi timeout"):
+    with pytest.raises(HomeAssistantError, match="device timeout"):
         await hass.services.async_call("todo", "remove_item", {"entity_id": BOOK, "item": "11"}, blocking=True)
 
 

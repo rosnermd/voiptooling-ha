@@ -59,8 +59,8 @@ async def _add_contact(call: ServiceCall) -> ServiceResponse:
     await coordinator.async_request_refresh()
     sync = result.get("deviceSync")
     if sync and sync.get("state") == "failed":
-        # The contact was saved; only the OBi update failed. Log it without failing the action.
-        coordinator.logger.warning("Contact saved, but updating the OBi allowlist failed: %s", sync.get("message"))
+        # The contact was saved; only the phone adapter update failed. Log it without failing the action.
+        coordinator.logger.warning("Contact saved, but updating the phone adapter allowlist failed: %s", sync.get("message"))
     return result if call.return_response else None
 
 

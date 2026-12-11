@@ -1,4 +1,4 @@
-"""Base entity: two devices per entry, the voip.ms account and the OBi110."""
+"""Base entity: two devices per entry, the voip.ms account and the phone adapter."""
 
 from __future__ import annotations
 
@@ -10,6 +10,12 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import VoiptoolingCoordinator
+
+# The server's DEVICE_MODEL (summary "deviceModel") -> (manufacturer, model) for the device page.
+# Unknown or missing values leave both blank.
+DEVICE_MODELS: dict[str, tuple[str, str]] = {
+    "grandstream": ("Grandstream", "HT802 V2"),
+}
 
 
 class VoiptoolingEntity(CoordinatorEntity[VoiptoolingCoordinator]):
@@ -23,12 +29,14 @@ class VoiptoolingEntity(CoordinatorEntity[VoiptoolingCoordinator]):
         entry = coordinator.config_entry
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         url = entry.data[CONF_URL]
-        if self._device_suffix == "obi":
+        if self._device_suffix == "adapter":
+            manufacturer, model = DEVICE_MODELS.get(str((coordinator.data or {}).get("deviceModel")), (None, None))
             self._attr_device_info = DeviceInfo(
+                # The "_obi" suffix is from earlier versions; kept so existing installs keep the same device.
                 identifiers={(DOMAIN, f"{entry.entry_id}_obi")},
-                name="OBi110",
-                manufacturer="Obihai",
-                model="OBi110",
+                name="Phone adapter",
+                manufacturer=manufacturer,
+                model=model,
                 configuration_url=f"{url}/device",
                 via_device=(DOMAIN, f"{entry.entry_id}_account"),
             )
@@ -52,7 +60,7 @@ class VoiptoolingEntity(CoordinatorEntity[VoiptoolingCoordinator]):
         return bool(voipms.get("configured")) and not voipms.get("error")
 
 
-class VoiptoolingObiEntity(VoiptoolingEntity):
-    """An entity on the OBi110 device."""
+class VoiptoolingDeviceEntity(VoiptoolingEntity):
+    """An entity on the phone adapter device."""
 
-    _device_suffix = "obi"
+    _device_suffix = "adapter"

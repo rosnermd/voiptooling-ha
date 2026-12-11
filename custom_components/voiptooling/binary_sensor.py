@@ -1,4 +1,4 @@
-"""Binary sensors: OBi registered with voip.ms, low balance."""
+"""Binary sensors: phone adapter registered with voip.ms, low balance."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import VoiptoolingConfigEntry
-from .entity import VoiptoolingEntity, VoiptoolingObiEntity
+from .entity import VoiptoolingDeviceEntity, VoiptoolingEntity
 
 
 async def async_setup_entry(
@@ -17,11 +17,12 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     if not (coordinator.data.get("voipms") or {}).get("configured"):
         return
-    async_add_entities([ObiRegisteredSensor(coordinator, "obi_registered"), LowBalanceSensor(coordinator, "low_balance")])
+    # "obi_registered" is the unique id from earlier versions; kept so existing installs keep the entity.
+    async_add_entities([RegisteredSensor(coordinator, "obi_registered"), LowBalanceSensor(coordinator, "low_balance")])
 
 
-class ObiRegisteredSensor(VoiptoolingObiEntity, BinarySensorEntity):
-    """The OBi's sub-account is registered with voip.ms."""
+class RegisteredSensor(VoiptoolingDeviceEntity, BinarySensorEntity):
+    """The phone adapter's sub-account is registered with voip.ms."""
 
     _attr_translation_key = "registered"
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
