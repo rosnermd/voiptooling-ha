@@ -123,3 +123,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements_test.txt
 ```
 
 Home Assistant does not run on Windows; use Linux, macOS or WSL.
+
+## Releases
+
+GitHub Actions runs the tests on every pull request and push to `main`. When tests pass on `main` and the `version` in `custom_components/voiptooling/manifest.json` has no release yet, it publishes release `v<version>` with notes listing the merged pull requests. HACS then offers the update. To release, bump the version in a pull request and merge it; a merge that leaves the version alone publishes nothing.
